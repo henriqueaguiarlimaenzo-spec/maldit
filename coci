@@ -1,0 +1,154 @@
+const axios = require('axios');
+const chalk = require('chalk');
+const fs = require('fs');
+const readline = require('readline');
+const boxen = require('boxen');
+
+// Configuração do readline
+const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout
+});
+
+function clearConsole() {
+    console.clear();
+}
+
+function question(query) {
+    return new Promise(resolve => rl.question(query, resolve));
+}
+
+async function sendMessageWithRetry(headers, channel, msg, token) {
+    const url = `https://discord.com/api/v9/channels/${channel}/messages`;
+    const data = { content: msg, tts: false };
+
+    try {
+        const response = await axios.post(url, data, { headers });
+        const tokenPreview = token.substring(0, 13);
+
+        if (response.status === 200) {
+            console.log(chalk.green(`[+] ${tokenPreview} ENVIOU A MENSAGEM`));
+            return true;
+        } else {
+            console.log(chalk.red(`[!] ${tokenPreview} FALHOU - Status: ${response.status}`));
+            return false;
+        }
+    } catch (error) {
+        console.log(chalk.red(`[!] Erro ao enviar mensagem: ${error.message}`));
+        return false;
+    }
+}
+
+async function floodTask(token, tokenPhrases, channel, userIds) {
+    const headers = { Authorization: token };
+    const phrases = [...tokenPhrases];
+
+    for (const phrase of phrases) {
+        let msg = phrase;
+
+        if (userIds.length > 0) {
+            const mentions = userIds.map(userId => `<@${userId}>`).join(' ');
+            msg = `# ${mentions} ${msg}`;
+        } else {
+            msg = `#${msg}`;
+        }
+
+        await sendMessageWithRetry(headers, channel, msg, token);
+        // Delay fixo de 0,9 segundos (900 ms)
+        await new Promise(resolve => setTimeout(resolve, 900));
+    }
+}
+
+async function floodWithTokens() {
+    console.log("Pressione Enter para carregar os tokens.");
+    await question("");
+
+    let tokens = [];
+    try {
+        const fileContent = fs.readFileSync("tokens.txt", "utf-8");
+        tokens = fileContent.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+    } catch (error) {
+        console.log(chalk.red("Erro ao ler tokens.txt: " + error.message));
+        return;
+    }
+
+    console.log(`${tokens.length} Tokens carregados.`);
+
+    const channel = await question("ID do chat: ");
+    const userIdsInput = await question("IDs dos usuários para marcar (separe com vírgulas, ou deixe em branco): ");
+
+    let userIds = [];
+    if (userIdsInput.trim()) {
+        userIds = userIdsInput.split(',').map(id => id.trim()).filter(id => id.length > 0);
+    }
+
+    let phrases = [];
+    try {
+        const fileContent = fs.readFileSync("69tkf.txt", "latin1");
+        phrases = fileContent.split('\n').map(line => line.trim().toUpperCase()).filter(line => line.length > 0);
+    } catch (error) {
+        console.log(chalk.red("Arquivo '69tkf.txt' não encontrado!"));
+        return;
+    }
+
+    clearConsole();
+
+    // ASCII art MALDIT
+    console.log(chalk.red(`
+███╗   ███╗ █████╗ ██╗     ██████╗ ██╗████████╗
+████╗ ████║██╔══██╗██║     ██╔══██╗██║╚══██╔══╝
+██╔████╔██║███████║██║     ██║  ██║██║   ██║   
+██║╚██╔╝██║██╔══██║██║     ██║  ██║██║   ██║   
+██║ ╚═╝ ██║██║  ██║███████╗██████╔╝██║   ██║   
+╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝╚═════╝ ╚═╝   ╚═╝   
+`));
+
+    // Painel temático MALDIT
+    const panel = boxen(
+        chalk.red.bold("⚰️ PAINEL MALDIT ⚰️") + "\n\n" +
+        chalk.gray("Iniciando flood com múltiplos tokens...") + "\n" +
+        chalk.white("Tokens carregados: ") + chalk.red(tokens.length) + "\n" +
+        chalk.white("Delay fixo: ") + chalk.red("0,9 segundos"),
+        {
+            padding: 1,
+            margin: 1,
+            borderStyle: "double",
+            borderColor: "red",
+            backgroundColor: "black"
+        }
+    );
+    console.log(panel);
+
+    tokens.forEach((token, i) => {
+        const tokenPhrases = [];
+        for (let j = i; j < phrases.length; j += tokens.length) {
+            tokenPhrases.push(phrases[j]);
+        }
+        floodTask(token, tokenPhrases, channel, userIds).catch(err => {
+            console.log(chalk.red(`Erro na thread do token ${token.substring(0, 13)}: ${err.message}`));
+        });
+    });
+}
+
+async function main() {
+    while (true) {
+        clearConsole();
+        const option = await question(`
+Escolha uma opção:
+1. Floodar com múltiplas contas
+> `);
+        if (option === "1") {
+            await floodWithTokens();
+            break;
+        } else {
+            console.log("Escolha inválida. Digite 1.");
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+    }
+}
+
+main().catch(err => {
+    console.error(chalk.red("Erro fatal: " + err.message));
+    rl.close();
+    process.exit(1);
+});
